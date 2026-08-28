@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zig
+        uses: mlugg/setup-zig@v1
+        with:
+          version: 0.16.0
+      - name: Build and test
+        run: zig build test
+
+  build-all:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zig
+        uses: mlugg/setup-zig@v1
+        with:
+          version: 0.16.0
+      - name: Build all platforms
+        run: ./build-all.sh
+      - name: Rename binaries for release
+        run: |
+          cp dist/aarch64-macos/bin/linksy  linksy-aarch64-macos
+          cp dist/x86_64-macos/bin/linksy   linksy-x86_64-macos
+          cp dist/aarch64-linux/bin/linksy  linksy-aarch64-linux
+          cp dist/x86_64-linux/bin/linksy   linksy-x86_64-linux
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            linksy-aarch64-macos
+            linksy-x86_64-macos
+            linksy-aarch64-linux
+            linksy-x86_64-linux
+          generate_release_notes: true
